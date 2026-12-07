@@ -41,7 +41,7 @@ If a chapter has no worked example in its text, say so in its Core Idea, omit th
 
 For EACH chapter/major section identified in Step 3:
 
-Read the corresponding section of the extracted `full_text.txt` using top-level `chapter_ranges` from `metadata.json` when present (`start_line`/`end_line` are 1-based inclusive, for `sed`/`Read`); otherwise grep for chapter headings. (`sources[].chapter_ranges` use the same fields but line numbers in that source's text only, not the consolidated `full_text.txt`.)
+Read the corresponding section of the extracted `full_text.txt` using the verified chapter map from Step 2. Use top-level `chapter_ranges` from `metadata.json` only when they have been checked against the source (`start_line`/`end_line` are 1-based inclusive, for `sed`/`Read`). When `chapter_structure_warning` is present, use the corrected map rather than the detected ranges or titles. (`sources[].chapter_ranges` use the same fields but line numbers in that source's text only, not the consolidated `full_text.txt`.)
 
 Create `$SKILLS_HOME/<skill_name>/chapters/ch<NN>-<slug>.md` using the structure below.
 

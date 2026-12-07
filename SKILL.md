@@ -267,6 +267,16 @@ The run prints all three paths on completion (`Workdir ->`, `Text ->`, `Meta ->`
 
 Read that run's `metadata.json` to inspect the results.
 
+Check the table of contents and actual body headings before trusting chapter counts or
+`chapter_ranges`. A `chapter_structure_warning` at the top level or on any source
+means that source's detected chapter titles and counts are unreliable: do not use
+them as the generation plan. Build a corrected, source-attributed chapter map from
+the contents and body headings, including 1-based inclusive line boundaries in
+`full_text.txt`; verify each boundary, including the end of the last chapter. For
+multiple sources, verify each source separately and use consolidated line offsets.
+If the map cannot be established, report the missing boundaries instead of claiming
+complete conversion. Other chapter maps are also estimates, not proof of accuracy.
+
 **Always confirm the extraction is the document you asked for** before generating anything: check `filename` / `source_file` in `metadata.json`, or the `SOURCE:` header on the first line of `full_text.txt`. If you are waiting on a background run, wait on *its* specific workdir — polling a shared path can surface a different run's output.
 
 ---

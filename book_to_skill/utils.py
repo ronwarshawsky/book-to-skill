@@ -1347,6 +1347,24 @@ def apply_pdf_outline(structure: dict, pdf_path: str) -> dict:
     }
 
 
+def pdf_chapter_structure_warning(structure: dict) -> str | None:
+    """Flag numeric PDF headings contaminated by repeated running headers."""
+    if structure.get("chapters_method") != "numeric":
+        return None
+    numbers_by_title: dict[str, set[int]] = {}
+    for title in structure.get("chapter_titles", []):
+        match = re.match(r"^\s*(\d+)\s{2,}(\S.*)$", title)
+        if match:
+            normalized = " ".join(match.group(2).casefold().split())
+            numbers_by_title.setdefault(normalized, set()).add(int(match.group(1)))
+    if any(len(numbers) >= 3 for numbers in numbers_by_title.values()):
+        return (
+            "Repeated numbered PDF headers may have been detected as chapters. "
+            "Verify the table of contents and body boundaries before generation."
+        )
+    return None
+
+
 def parse_arguments(argv: list[str]) -> tuple[list[str], str, str]:
     """Parse argv into (input_paths, extraction_mode, install_mode)."""
     input_paths = []
@@ -1756,6 +1774,10 @@ def extract_single_file(input_path: Path, extraction_mode: str, install_mode: st
     structure = detect_structure(text)
     if ext == ".pdf":
         structure = apply_pdf_outline(structure, input_str)
+        warning = pdf_chapter_structure_warning(structure)
+        if warning:
+            structure["chapter_structure_warning"] = warning
+            print(f"  WARNING: {warning}", file=sys.stderr)
     print(
         f"  chapters: {structure['chapters_detected']} "
         f"({structure['chapters_method']})"
@@ -2015,7 +2037,17 @@ def main():
     # headings and make the result depend on the source-path length.
     structure_text = "\n\n".join(src["text"] for src in extracted_sources)
     consolidated_structure = detect_structure(structure_text)
-    if len(extracted_sources) == 1 and extracted_sources[0]["chapters_method"] == "outline":
+    structure_warnings = [src for src in extracted_sources if src.get("chapter_structure_warning")]
+    if structure_warnings:
+        consolidated_structure["chapter_structure_warning"] = (
+            "Unreliable chapter detection in: "
+            + ", ".join(src["filename"] for src in structure_warnings)
+            + ". Verify chapter boundaries before generation."
+        )
+    if structure_warnings:
+        # Never publish consolidated ranges derived from a contaminated scan.
+        pass
+    elif len(extracted_sources) == 1 and extracted_sources[0]["chapters_method"] == "outline":
         # The outline came from the file, not the text; a re-scan would lose it.
         src = extracted_sources[0]
         consolidated_structure.update(
@@ -2113,6 +2145,8 @@ def main():
                 "chapters_detected": src["chapters_detected"],
                 "chapters_method": src["chapters_method"],
                 "chapter_headings_sample": src["chapter_headings_sample"],
+                **({"chapter_structure_warning": src["chapter_structure_warning"]}
+                   if src.get("chapter_structure_warning") else {}),
                 **(
                     {"chapter_titles": src["chapter_titles"]}
                     if "chapter_titles" in src
@@ -2126,7 +2160,7 @@ def main():
                             range_end_titles=src.get("chapter_range_end_titles"),
                         )
                     }
-                    if "chapter_titles" in src
+                    if "chapter_titles" in src and not src.get("chapter_structure_warning")
                     else {}
                 ),
                 "has_toc": src["has_toc"]
